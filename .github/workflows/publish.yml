@@ -2,7 +2,7 @@ name: publish
 on:
   push:
     branches: [main]
-    paths: ['*.zip', 'patch/**']
+    paths: [site.zip, 'patch/**', 'build/**']
   workflow_dispatch:
 permissions:
   contents: read
@@ -16,13 +16,16 @@ jobs:
       name: github-pages
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - run: |
+          pip -q install osmium pyproj shapely numpy
           mkdir site && unzip -q site.zip -d site
           cp patch/* site/
-          if [ -f search.zip ]; then unzip -qo search.zip -d site; fi
-          grep -q 'src="mic.js"' site/index.html || sed -i 's#</body></html>#<script src="mic.js"></script></body></html>#' site/index.html
+          curl -sfL -o /tmp/kr.osm.pbf https://download.geofabrik.de/asia/south-korea-latest.osm.pbf
+          python build/build.py /tmp/kr.osm.pbf site
           sed -i 's/"standalone"/"browser"/' site/manifest.json
-          sed -i 's/<title>[^<]*/<title>대리 콜 지도/' site/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
